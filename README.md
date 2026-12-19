@@ -1,76 +1,32 @@
-# AWS VPC & Network Foundation — Terraform Lab
+# AWS Network Foundation | Terraform
 
-A reusable Terraform demonstration of an AWS network foundation. The project focuses on subnet segmentation, route intent, security-group boundaries and repeatable infrastructure validation.
-
-> **Project classification:** Independent technical lab. This repository demonstrates infrastructure-as-code design; it is not presented as a production environment operated for an employer.
-
-## Engineering objectives
-
-- Define a predictable VPC address space and subnet layout.
-- Separate public ingress subnets from private application/data subnets.
-- Make routing intent explicit through route tables and an Internet Gateway.
-- Keep the network definition reviewable and repeatable through Terraform.
-- Validate configuration before provisioning resources.
+Reusable AWS network infrastructure for segmented, multi-Availability-Zone workloads. The implementation targets production engineering standards while remaining an independently maintained reference implementation.
 
 ## Architecture
+- Two or more distinct Availability Zones with explicit public and isolated private subnets.
+- Public routing through an Internet Gateway; private routes have no internet default route.
+- Automatic public IP assignment disabled. Restricted source CIDRs and HTTPS egress to private application tiers.
+- Parameterized resource naming and subnet layout; input topology precondition.
+- Credential-free mocked plan tests and Terraform validation in CI.
 
-| Component | Configuration in this lab | Design intent |
-|---|---|---|
-| VPC | `10.20.0.0/16`; DNS support and hostnames enabled | Dedicated address space with room for additional subnet ranges |
-| Public subnets | `10.20.1.0/24`, `10.20.2.0/24` | Internet Gateway route for public-facing resources |
-| Private subnets | `10.20.11.0/24`, `10.20.12.0/24` | Separate application/data placement without direct public ingress |
-| Internet Gateway | Attached to the VPC | Internet routing for the public subnet route table |
-| Security group | HTTP 80 and HTTPS 443 ingress; outbound egress allowed | Baseline web ingress policy for this demonstration |
-
-The subnet layout is intended to illustrate a multi-AZ network foundation. Review the actual Terraform variables and AWS account availability before applying it in a real account.
-
-## Repository workflow
-
-```bash
+## Delivery workflow
+```sh
 cp terraform.tfvars.example terraform.tfvars
 terraform init
-terraform fmt -check
+terraform fmt
 terraform validate
-terraform plan
+terraform test
+terraform plan -out=network.tfplan
+# Review identity, region, change set and cost before applying:
+terraform apply network.tfplan
 ```
 
-Review the plan carefully before applying. To provision a disposable test environment, use `terraform apply` only after confirming the account, region, expected resources and cost implications.
+Replace the documentation-only ingress CIDR with approved network ranges. No NAT, ALB or workloads are provisioned by default. Enable the optional S3 gateway endpoint and supply a centrally governed S3 flow-log destination when required; assess charges and destination permissions. For a public application use an approved ingress tier, TLS, appropriate application and data security groups, and monitored egress.
 
-To remove lab resources:
+## Operational readiness
+Use an encrypted remote state backend with locking, a dedicated deployment identity, reviewed plans and separate environment state. Check overlapping networks before integrating peered environments. Configure optional flow logs and central retention as required by organizational policy. Verify routes and reachability after deployment; destroy only a reviewed disposable environment.
 
-```bash
-terraform destroy
-```
+## Validation
+CI runs format, configuration validation and a mocked provider plan test. No actual AWS resource provisioning, live traffic, or employer usage is claimed. Review the Actions results before treating a release as validated.
 
-## Engineering decisions and trade-offs
-
-### Address planning
-The VPC uses a `/16` range with `/24` subnet ranges. This leaves address space for additional tiers while keeping the initial layout easy to reason about. In a shared enterprise network, CIDRs must be checked against connected VPCs, VPNs and on-premises ranges before adoption.
-
-### Public and private routing
-Public and private subnet groups express different exposure requirements. A production design would additionally define controlled outbound paths for private workloads (for example, NAT or suitable VPC endpoints) based on service dependencies and cost.
-
-### Security-group scope
-The current baseline permits web ingress on ports 80 and 443 and allows outbound traffic. This is a demonstration baseline, not a least-privilege final policy. A production implementation should narrow ingress sources, scope egress to required destinations, and define separate security groups for edge, application and data tiers.
-
-## Validation and troubleshooting
-
-- Run `terraform fmt -check`, `terraform validate` and inspect `terraform plan` before applying.
-- The project README records a subnet/AZ count mismatch encountered during development. The fix was to align the resource count with the configured subnet CIDR list and keep AZ selection parameterized, avoiding an index-out-of-range failure.
-- The repository includes GitHub Actions validation. Treat a passing validation workflow as configuration feedback, not proof that resources have been deployed successfully in an AWS account.
-- After provisioning, verify subnet associations and effective routes in AWS before attaching workloads.
-
-## Operational considerations
-
-- Keep account identifiers, credentials and environment-specific values out of version control.
-- Use remote state with encryption, access control and state locking before team use.
-- Use reviewed plans and controlled apply permissions for shared environments.
-- Add explicit cost controls and teardown checks for temporary environments.
-
-## Current scope and next engineering increments
-
-This lab documents network primitives and validation. Potential extensions—not claims of existing implementation—include private-subnet egress design, VPC endpoints, tier-specific security groups, remote-state configuration, policy checks and automated plan review.
-
-## Repository
-
-https://github.com/ppsudipta/aws-vpc-terraform-demo
+[Operations and release contract](docs/operations.md) · [Validation workflow](.github/workflows/validate.yml)
