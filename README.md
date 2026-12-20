@@ -1,5 +1,7 @@
 # AWS Network Foundation | Terraform
 
+[![CI](https://github.com/ppsudipta/aws-network-foundation-terraform/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/ppsudipta/aws-network-foundation-terraform/actions/workflows/validate.yml)
+
 Reusable AWS network infrastructure for segmented, multi-Availability-Zone workloads. The implementation targets production engineering standards while remaining an independently maintained reference implementation.
 
 ## System overview
